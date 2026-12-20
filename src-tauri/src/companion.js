@@ -5,7 +5,8 @@ const systems=['N64','GameCube','Wii','Wii-U','Switch','NES','SNES','GBA','DS','
 function node(tag,text){const n=document.createElement(tag);n.textContent=text;return n}
 function options(el,values){el.replaceChildren(...values.map(v=>node('option',v)))}
 async function api(op,args={},body){
- const r=await fetch('/api?'+new URLSearchParams({op,...args}),{method:'POST',headers:{Authorization:'Bearer '+$('token').value.trim()},body})
+ const r=await fetch('/api?'+new URLSearchParams({op,...args}),{method:'POST',headers:{'X-Recomp-Request':'1'},body})
+ if(r.redirected)throw Error('Reload this page to sign in again.')
  if(!r.ok)throw Error(await r.text())
  return r.json()
 }
@@ -13,7 +14,7 @@ async function load(){
  $('panel').hidden=false
  const data=await api('list')
  games=data.games
- $('root').textContent=data.root
+ $('root').textContent=data.root+(data.free==null?'':' · '+(data.free/2**30).toFixed(1)+' GiB free')
  const current=$('filter').value
  options($('filter'),['All consoles',...new Set([...systems,...games.map(g=>g.group).filter(Boolean)])])
  $('filter').value=current||'All consoles'
@@ -64,7 +65,7 @@ function render(){
  root.append(row)
  }
 }
-$('login').onsubmit=e=>{e.preventDefault();task(()=>Promise.resolve())}
+window.addEventListener('DOMContentLoaded',()=>task(()=>Promise.resolve()))
 $('refresh').onclick=()=>task(()=>api('refresh'))
 $('view').onchange=$('filter').onchange=$('search').oninput=render
 $('batch').onclick=()=>task(async()=>{

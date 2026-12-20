@@ -10246,6 +10246,7 @@ async fn launcher_notes(st: State<'_, App>) -> Res<Value> {
 /// A newer RecompLauncher, if there is one. Read from the copy on disk when it's younger than
 /// `max_age` seconds.
 pub(crate) async fn newer_launcher(st: &App, max_age: u64, player: bool) -> Option<Value> {
+    if cfg!(desktop) { return None; }
     // A Flatpak is updated by Flatpak (from wherever it was installed), and a Nix install by Nix,
     // never by the launcher itself.
     if flatpak::sandboxed() || nix_managed() {
@@ -11539,6 +11540,7 @@ async fn update_launcher(app: AppHandle, st: State<'_, App>, big_picture: Option
 }
 
 async fn update_launcher_inner(app: &AppHandle, st: &App, _big_picture: Option<bool>) -> Res<Option<&'static str>> {
+    if cfg!(desktop) { return Err(Error::Msg("Use the RecompLauncherWeb release package to update this fork.".into())); }
     if flatpak::sandboxed() {
         return Err(Error::Msg("RecompLauncher updates through Flatpak. Update it from your software center, or run: flatpak update".into()));
     }
