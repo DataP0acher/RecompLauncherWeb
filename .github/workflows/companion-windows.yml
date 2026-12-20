@@ -31,7 +31,7 @@ jobs:
         run: |
           ./deploy/Install.ps1 -Listen 10.0.0.2 -Proxy 10.0.0.3 -Origin https://games.example.org -Admin alice -ValidateOnly
       - run: npm ci
-      - run: cargo test --release --manifest-path src-tauri/Cargo.toml --lib companion::
+      - run: cargo test --release --manifest-path src-tauri/Cargo.toml --lib companion
       - run: cargo build --release --manifest-path src-tauri/Cargo.toml
       - shell: pwsh
         run: |
