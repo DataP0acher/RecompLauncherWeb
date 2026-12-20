@@ -13496,6 +13496,8 @@ pub fn run() {
             cloud::watch_inbox(app.handle().clone());
             // Settings → Keep Steam in Sync: written whenever Steam is found closed.
             steam_sync::start(app.handle().clone());
+            #[cfg(desktop)]
+            companion::start(app.handle().clone());
             // A new RecompLauncher: the window looks as it opens; after that, every six hours or so
             // while it runs (it may stay by the clock). A push brings news of a new build sooner.
             {
@@ -18778,3 +18780,6 @@ mod new_listings_tests {
         assert_eq!((title.as_str(), body.as_str()), ("3 new recomps for games you own", "A Recomp and 2 more are out."));
     }
 }
+
+#[cfg(desktop)]
+mod companion;

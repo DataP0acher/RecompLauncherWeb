@@ -18,6 +18,9 @@ flate2 = "1"
 zstd = "0.13"
 
 [dependencies]
+axum = "0.8"
+http-body-util = "0.1"
+tempfile = "3"
 tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
@@ -116,3 +119,4 @@ strip = true
 # Debug builds without debug info for the libraries (much smaller and faster to link).
 [profile.dev.package."*"]
 debug = false
+
