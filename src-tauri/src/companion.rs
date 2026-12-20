@@ -66,8 +66,11 @@ pub fn start(app:AppHandle) {
     tauri::async_runtime::spawn(async move {
         let address=SocketAddr::from((policy.listen,47831));
         let routes=Router::new()
-            .route("/",get(||async {([("x-frame-options","DENY"),("content-security-policy","default-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")],Html(include_str!("companion.html")))}))
-            .route("/app.js",get(||async {([("content-type","text/javascript")],include_str!("companion.js"))}))
+            .route("/",get(desktop))
+            .route("/{*asset}",get(desktop_asset))
+            .route("/web-host.js",get(||async {([("content-type","text/javascript")],include_str!("web-host.js"))}))
+            .route("/manage",get(||async {([("x-frame-options","DENY"),("content-security-policy","default-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")],Html(include_str!("companion.html")))}))
+            .route("/manager.js",get(||async {([("content-type","text/javascript")],include_str!("companion.js"))}))
             .route("/api",post(api))
             .layer(middleware::from_fn_with_state(policy,authorize))
             .with_state(Server{app,lock:Default::default()});
@@ -121,11 +124,62 @@ async fn run(s:Server,q:Args,b:Body)->Result<Value,String>{
     let app=&s.app;
     let st=app.state::<App>();
     let op=val("op");
+    // Only return browser display preferences. Desktop settings can contain proxy credentials.
+    let game=val("id").to_owned();
+    match op {
+        "get_state"=>{
+            let mut state=super::get_state(st);
+            state["settings"]=json!({"ui":{},"setup_done":true,"asked_location":true,"check_updates":true});
+            for field in ["home","roms","pictures","arts","updateFailed","libraryUnread"]{
+                state.as_object_mut().unwrap().remove(field);
+            }
+            return Ok(state)
+        },
+        "get_catalog"=>return Ok(json!(get_catalog(app.clone(),st,val("force")=="true").await.map_err(err)?)),
+        "home_layout"=>return super::cloud::home_layout(app.clone()).await.map_err(err),
+        "trending"=>return super::trending(st).await.map_err(err),
+        "recomp_games"=>return Ok(json!(super::recomp_games(st))),
+        "install_jobs"=>return Ok(json!(super::install_jobs(st))),
+        "game_support"=>return Ok(json!(super::game_support(st,None))),
+        "news"=>return Ok(json!(super::news(st).await.map_err(err)?)),
+        "download_history"=>return Ok(json!(super::download_history(st).await.map_err(err)?)),
+        "check_updates"=>return Ok(json!(super::check_updates(app.clone(),st,Some(false)).await.map_err(err)?)),
+        "report_counts"=>return super::report_counts(st,None).await.map_err(err),
+        "shown_scores"=>return super::shown_scores(st,None).await.map_err(err),
+        "deck_scores"=>return super::deck_scores(st,None).await.map_err(err),
+        _=>()
+    }
+
     if op=="refresh" {get_catalog(app.clone(),st,true).await.map_err(err)?;return Ok(json!("Catalog updated"))}
     let cat=cached_catalog(&st);
     let entries=cat["apps"].as_array().ok_or("Refresh the catalog first")?;
     let root=st.lib.lock().unwrap().settings.library_dir.clone();
     if !root.is_absolute(){return Err("Choose a library folder in the desktop settings".into())}
+    if op=="get_releases" {
+        let repo=val("repo");
+        if repo.is_empty() || !entries.iter().any(|a|a["repo"]==repo){return Err("Unknown catalog repository".into())}
+        return Ok(json!(super::get_releases(app.clone(),st,repo.to_owned(),false).await.map_err(err)?))
+    }
+    if entries.iter().any(|a|a["id"]==game.as_str()) {
+        match op {
+            "game_setup"=>return Ok(json!(super::game_setup(app.clone(),st,game))),
+            "game_info"=>return Ok(json!(super::game_info(st,game).await.map_err(err)?)),
+            "game_size"=>return Ok(json!(super::game_size(st,game).await.map_err(err)?)),
+            "play_reports"=>return super::play_reports(st,game,None).await.map_err(err),
+            "update_info"=>return super::update_info(st,game).await.map_err(err),
+            "play"=>{
+                if !st.lib.lock().unwrap().installed.contains_key(&game){return Err("Install first".into())}
+                super::play(app.clone(),game,None,None,None).await.map_err(err)?;
+                return Ok(Value::Null)
+            },
+            "update"=>{
+                if !st.lib.lock().unwrap().installed.contains_key(&game){return Err("Install first".into())}
+                install(app.clone(),st,game,None,None,None).await.map_err(err)?;
+                return Ok(Value::Null)
+            },
+            _=>()
+        }
+    }
     let base=root.join("Consoles");
     if op=="list" {
         let free=super::manage::free_space(&root);
@@ -223,5 +277,30 @@ mod tests{
         let p=upload(d.path(),"../../x.iso",Body::from("data"),0).await.unwrap();
         assert_eq!(Path::new(&p).parent(),Some(d.path()));
         assert_eq!(std::fs::read(p).unwrap(),b"data");
+    }
+}
+fn asset(path:&str)->Option<(&'static str,&'static [u8])>{
+    include!(concat!(env!("OUT_DIR"),"/web_assets.rs"))
+}
+async fn desktop_asset(axum::extract::Path(path):axum::extract::Path<String>)->Response{
+    match asset(&path){
+        Some((mime,bytes))=>([("content-type",mime)],bytes).into_response(),
+        None=>StatusCode::NOT_FOUND.into_response()
+    }
+}
+async fn desktop()->Response{
+    let html=include_str!("../../ui/index.html").replace("<head>", "<head><script src=\"/web-host.js\"></script><style>.win,#star-cta,#acc-btn{display:none!important}</style>");
+    ([("x-frame-options","DENY"),("referrer-policy","no-referrer"),
+      ("content-security-policy","default-src 'self'; img-src 'self' https: data: blob:; media-src 'self' https: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'")],Html(html)).into_response()
+}
+
+#[cfg(test)]
+mod web_tests {
+    #[test]
+    fn shared_assets(){
+        for name in ["app.js","app.css","img/mark.svg","fonts/archivo-wdth.woff2"] {
+            assert!(super::asset(name).is_some(),"{name}");
+        }
+        assert!(super::asset("../companion.json").is_none());
     }
 }

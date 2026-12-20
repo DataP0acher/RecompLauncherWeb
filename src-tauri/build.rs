@@ -1,4 +1,5 @@
 fn main() {
+    web_assets();
     pack();
     our_plugins();
     // Cross-building for Windows with MinGW: unrar's C++ is built without a C++ library, so
@@ -134,4 +135,30 @@ fn our_plugins() {
     ids.sort();
     std::fs::write(out.join("our-plugins.rs"), format!("&{ids:?}")).unwrap();
     println!("cargo:rerun-if-changed=../plugins");
+}
+
+
+fn web_assets() {
+    use std::{env,fmt::Write,path::PathBuf,fs};
+    let mut table=String::from("match path {\n");
+    for folder in ["", "fonts", "img", "i18n", "icons"] {
+        let base=PathBuf::from("../ui").join(folder);
+        if !base.exists(){continue}
+        println!("cargo:rerun-if-changed={}",base.display());
+        for file in fs::read_dir(base).unwrap().flatten() {
+            let path=file.path();
+            if !path.is_file(){continue}
+            let mime=match path.extension().and_then(|e|e.to_str()).unwrap_or("") {
+                "css"=>"text/css","js"=>"text/javascript","woff2"=>"font/woff2",
+                "svg"=>"image/svg+xml","webp"=>"image/webp","png"=>"image/png",
+                "jpg"=>"image/jpeg","json" if folder=="i18n"=>"application/json",
+                _=>continue
+            };
+            let name=path.strip_prefix("../ui").unwrap().to_string_lossy().replace('\\',"/");
+            let full=path.canonicalize().unwrap();
+            writeln!(table,"{name:?} => Some(({mime:?},include_bytes!({full:?}).as_slice())),").unwrap();
+        }
+    }
+    table.push_str("_=>None }");
+    fs::write(PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("web_assets.rs"),table).unwrap();
 }

@@ -7,6 +7,15 @@ on:
 permissions:
   contents: read
 jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --prefix "$RUNNER_TEMP/web" --ignore-scripts playwright-core@1.55.0
+      - run: NODE_PATH="$RUNNER_TEMP/web/node_modules" node tests/web-desktop.cjs
   companion:
     runs-on: windows-latest
     timeout-minutes: 65
@@ -22,7 +31,7 @@ jobs:
         run: |
           ./deploy/Install.ps1 -Listen 10.0.0.2 -Proxy 10.0.0.3 -Origin https://games.example.org -Admin alice -ValidateOnly
       - run: npm ci
-      - run: cargo test --release --manifest-path src-tauri/Cargo.toml --lib companion::tests
+      - run: cargo test --release --manifest-path src-tauri/Cargo.toml --lib companion::
       - run: cargo build --release --manifest-path src-tauri/Cargo.toml
       - shell: pwsh
         run: |

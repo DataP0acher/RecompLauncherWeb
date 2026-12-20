@@ -2,10 +2,10 @@
 <style>
 *{box-sizing:border-box}body{margin:6vh auto;padding:0 5%;max-width:1100px;background:#10161d;color:#f2f4f7;font:16px/1.55 system-ui}header,article,nav,form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}h1{letter-spacing:-.045em;margin:4px 0;font-size:36px}small{color:#7ee3c8;letter-spacing:.15em;font-weight:bold}button,input,select{background:#22303e;border:1px solid #394859;color:inherit;padding:11px;border-radius:7px;font:inherit;max-width:100%}button{cursor:pointer;font-weight:600}button:hover{border-color:#7ee3c8}button:first-of-type{background:#81e7cc;color:#10221f}article{border-top:1px solid #34404b;padding:20px 0}article div{flex:1;min-width:180px}p,output{color:#acbbcc;overflow-wrap:anywhere;font-size:14px}output{display:block;white-space:pre-line;padding:16px 0;color:#ffce91}details{width:100%}summary{cursor:pointer;color:#81e7cc}nav{margin:18px 0}input[type=search]{flex:1}input[type=checkbox]{width:20px;height:20px;accent-color:#81e7cc}body.busy button{pointer-events:none;opacity:.55}
 </style>
-<header><div><small>RECOMP &nbsp; / &nbsp; STEAM HOST</small><h1>Game library</h1></div>
+<a href="/" style="color:#81e7cc">← RecompLauncher</a><header><div><small>RECOMP &nbsp; / &nbsp; STEAM HOST</small><h1>Game library</h1></div>
 <small>PROXY AUTHENTICATED</small></header>
 <output id=notice role=status>Loading library…</output>
 <section hidden id=panel><p id=root></p>
 <nav><select id=view aria-label=Collection><option>Installed</option><option>Catalog</option></select><select id=filter aria-label=Console></select><input type=search id=search placeholder="Search games"><button id=refresh>Refresh catalog</button></nav>
 <nav><button id=batch>Add selected to Steam</button><span id=count></span></nav>
-<main id=rows></main></section><script src="/app.js"></script></html>
+<main id=rows></main></section><script src="/manager.js"></script></html>
