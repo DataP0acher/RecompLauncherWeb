@@ -19,7 +19,12 @@
   async function invoke(op,args={}) {
     if (read.has(op)) {
       const data = await request(op,args)
-      if (op === 'get_state') data.settings.ui = settings()
+      if (op === 'get_state') {
+        data.settings.ui = settings()
+        data.settings.data_asked = true
+        data.settings.share_usage = false
+        data.settings.share_stats = false
+      }
       return data
     }
     switch (op) {

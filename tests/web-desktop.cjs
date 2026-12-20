@@ -26,7 +26,8 @@ const assert=require('node:assert/strict')
  for(const view of ['home','discover','library']){
    await page.locator('#side [data-go="'+view+'"]').first().click()
    await page.waitForFunction(v=>S.view===v,view)
-   await page.waitForTimeout(500)
+   await page.waitForTimeout(1100)
+   console.log('Dialogs',await page.locator('.scrim h2').allTextContents())
    console.log(view,(await page.locator('#main').innerText()).slice(0,210))
    assert.ok(await page.locator('#main').evaluate(el=>el.innerText.length>10))
  }
